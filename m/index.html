@@ -39,10 +39,10 @@ const pct=()=>Math.round(done/(2*N)*100);
 const order=()=>{const o=[];for(let d=0;d<N;d++){o.push((k+d)%N)}return o};
 function nextJob(){for(const n of order()){for(const [t,a] of [['c',clip],['s',pic]]){const key=t+n;if(!a[n]&&!busy.has(key)&&(fails[key]||0)<4)return [t,a,n,key]}}}
 async function worker(){for(let j;j=nextJob();){const [t,a,n,key]=j;busy.add(key);
- try{const r=await fetch(t+'/'+id(n)+(t==='c'?'.mp4':'.jpg')+'?v=5');if(!r.ok)throw 0;a[n]=URL.createObjectURL(await r.blob());done++;if(t==='c'&&n===k+1)arm()}
+ try{const r=await fetch(t+'/'+id(n)+(t==='c'?'.mp4':'.jpg')+'?v=6');if(!r.ok)throw 0;a[n]=URL.createObjectURL(await r.blob());done++;if(t==='c'&&n===k+1)arm()}
  catch(e){fails[key]=(fails[key]||0)+1;await new Promise(r=>setTimeout(r,1500))}
  busy.delete(key);ui()}}
-const curl=n=>clip[n]||'c/'+id(n)+'.mp4?v=5',purl=n=>pic[n]||'s/'+id(n)+'.jpg?v=5';
+const curl=n=>clip[n]||'c/'+id(n)+'.mp4?v=6',purl=n=>pic[n]||'s/'+id(n)+'.jpg?v=6';
 const ui=()=>{const l=pct()<100;$('#bar i').style.width=(k+1)/N*100+'%';$('#pg').innerHTML=(l?'<small>載入 '+pct()+'%</small>':'')+'P.'+STEPS[k]+' / '+STEPS[N-1];
  const L=$('#load');if(L)L.textContent=l?'背景載入中 Loading '+pct()+'%':'全部載入完成 Ready'};
 const mark=()=>{try{history.replaceState(null,'','#'+STEPS[k])}catch(e){}};
