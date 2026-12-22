@@ -8,7 +8,8 @@
 #box{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,177.78vh);aspect-ratio:16/9;background:#070B14;overflow:hidden}
 @supports(height:100dvh){#box{width:min(100vw,177.78dvh)}}
 #box video,#box img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
-#still{transition:opacity .25s}
+#box video{z-index:0}#box video.front{z-index:1}#still{z-index:2}#wait{z-index:3}
+#load{color:#8C97AA;font:600 12px/1 ui-monospace,Menlo,monospace}#pg small{color:#7F8CA3;font-size:10px;margin-right:7px}
 #bar{position:fixed;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.12)}#bar i{display:block;height:100%;width:0;background:#E2231A;transition:width .3s}
 #pg{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:8px;font:600 11px/1 ui-monospace,Menlo,monospace;color:#AEB8C8;background:rgba(5,8,15,.6);padding:5px 7px;border-radius:6px}
 #wait{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border:3px solid rgba(255,255,255,.2);border-top-color:#E2231A;border-radius:50%;animation:s 1s linear infinite;opacity:0;transition:opacity .2s .4s}
@@ -22,29 +23,50 @@
 #rot{display:none;position:fixed;left:0;right:0;top:max(24px,env(safe-area-inset-top));text-align:center;font-size:14px;color:#C9D3E0;pointer-events:none}
 @media(orientation:portrait){#rot{display:block}}
 </style></head><body>
-<div id="box"><video id="v" muted playsinline webkit-playsinline preload="auto" disablepictureinpicture></video><img id="still" alt=""><div id="wait"></div></div>
+<div id="box"><video id="v0" muted playsinline webkit-playsinline preload="auto" disablepictureinpicture></video><video id="v1" muted playsinline webkit-playsinline preload="auto" disablepictureinpicture></video><img id="still" alt=""><div id="wait"></div></div>
 <div id="nav"><button id="prev" type="button" aria-label="Back">‹</button><button id="next" type="button" aria-label="Next">›</button></div>
 <div id="bar"><i></i></div><div id="pg"></div><div id="rot">把手機轉成橫向，畫面會比較大<br>Turn your phone sideways for a bigger picture</div>
 <div id="start"><b>TSMC × SEMICON Europa <i>2027</i></b><div class="r"><span>◀ 點左邊<br>上一步 Back</span><span>點右邊 ▶<br>下一步 Next</span></div>
-<button>開始 Start</button><small>Academic case study · not affiliated with or endorsed by TSMC</small></div>
+<button>開始 Start</button><div id="load"></div><small>Academic case study · not affiliated with or endorsed by TSMC</small></div>
 <script src="steps.js?v=2"></script>
 <script>
-(()=>{const $=s=>document.querySelector(s),v=$('#v'),im=$('#still'),wait=$('#wait'),N=STEPS.length,id=k=>String(k).padStart(2,'0');
-const h=/^#(\d+)$/.exec(location.hash);let k=h?Math.max(0,STEPS.indexOf(+h[1])):0,token=0;
-const ui=()=>{$('#bar i').style.width=(k+1)/N*100+'%';$('#pg').textContent='P.'+STEPS[k]+' / '+STEPS[N-1];history.replaceState(null,'','#'+STEPS[k])};
-const loadStill=n=>new Promise(r=>{const i=new Image();i.onload=i.onerror=()=>r(i.src);i.src='s/'+id(n)+'.jpg'});
-async function rest(t){const u=await loadStill(k);if(t!==token)return;im.src=u;im.style.opacity=1;wait.classList.remove('on')}   // sharp still once the clip ends
-async function show(n,play){if(n<0||n>=N)return;k=n;const t=++token;ui();v.pause();
- if(!play){wait.classList.add('on');await rest(t);prep();return}
- wait.classList.add('on');v.onended=()=>t===token&&rest(t);v.onerror=()=>t===token&&rest(t);
- v.onplaying=()=>{if(t===token){im.style.opacity=0;wait.classList.remove('on')}};
- v.src='c/'+id(k)+'.mp4';setTimeout(()=>{if(t===token&&v.currentTime<.05)rest(t)},6000);try{await v.play()}catch(e){if(t===token)rest(t)}prep()}
-let pre;function prep(){if(k+1<N){pre&&pre.abort();pre=new AbortController();fetch('c/'+id(k+1)+'.mp4',{signal:pre.signal}).then(r=>r.blob()).catch(()=>{})}}  // warm the cache for the next tap
+(()=>{const $=s=>document.querySelector(s),V=[$('#v0'),$('#v1')],im=$('#still'),wait=$('#wait'),N=STEPS.length,id=k=>String(k).padStart(2,'0');
+const h=/^#(\d+)$/.exec(location.hash);let k=h?Math.max(0,STEPS.indexOf(+h[1])):0,token=0,f=0,shown=-1;
+/* ---- background download of everything, nearest steps first ---- */
+const clip=Array(N),pic=Array(N),busy=new Set(),fails={};let done=0;
+const pct=()=>Math.round(done/(2*N)*100);
+const order=()=>{const o=[];for(let d=0;d<N;d++){o.push((k+d)%N)}return o};
+function nextJob(){for(const n of order()){for(const [t,a] of [['c',clip],['s',pic]]){const key=t+n;if(!a[n]&&!busy.has(key)&&(fails[key]||0)<4)return [t,a,n,key]}}}
+async function worker(){for(let j;j=nextJob();){const [t,a,n,key]=j;busy.add(key);
+ try{const r=await fetch(t+'/'+id(n)+(t==='c'?'.mp4':'.jpg')+'?v=5');if(!r.ok)throw 0;a[n]=URL.createObjectURL(await r.blob());done++;if(t==='c'&&n===k+1)arm()}
+ catch(e){fails[key]=(fails[key]||0)+1;await new Promise(r=>setTimeout(r,1500))}
+ busy.delete(key);ui()}}
+const curl=n=>clip[n]||'c/'+id(n)+'.mp4?v=5',purl=n=>pic[n]||'s/'+id(n)+'.jpg?v=5';
+const ui=()=>{const l=pct()<100;$('#bar i').style.width=(k+1)/N*100+'%';$('#pg').innerHTML=(l?'<small>載入 '+pct()+'%</small>':'')+'P.'+STEPS[k]+' / '+STEPS[N-1];
+ const L=$('#load');if(L)L.textContent=l?'背景載入中 Loading '+pct()+'%':'全部載入完成 Ready'};
+const mark=()=>{try{history.replaceState(null,'','#'+STEPS[k])}catch(e){}};
+/* ---- two stacked players: the hidden one holds the next clip; swap only when its first frame is on screen ---- */
+const put=(v,n)=>{if(v._n===n&&!(clip[n]&&!v._blob&&v.readyState<2))return;v._n=n;v._blob=!!clip[n];v.src=curl(n);v.load()};
+let settled=true;
+function arm(){if(settled&&k+1<N&&clip[k+1])put(V[1-f],k+1)}
+const firstFrame=(v,cb)=>{if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(()=>cb());else{const t=()=>{if(v.currentTime>0){v.removeEventListener('timeupdate',t);cb()}};v.addEventListener('timeupdate',t)}};
+async function rest(t,n){const i=new Image();i.src=purl(n);try{await i.decode()}catch(e){}
+ if(t!==token)return;im.src=i.src;try{await im.decode()}catch(e){}if(t!==token)return;
+ im.style.transition='opacity .25s';im.style.opacity=1;wait.classList.remove('on');shown=n;settled=true;arm()}
+function show(n,play){if(n<0||n>=N)return;k=n;const t=++token;ui();mark();wait.classList.add('on');
+ if(!play){V.forEach(v=>v.pause());rest(t,n);return}
+ settled=false;const v=V[1-f],old=V[f];put(v,n);try{if(v.currentTime>0)v.currentTime=0}catch(e){}
+ let up=false;const give=()=>{if(t===token&&!up){up=true;v.pause();rest(t,n)}};
+ firstFrame(v,()=>{if(t!==token||up)return;up=true;v.classList.add('front');old.classList.remove('front');f=1-f;old.pause();
+  im.style.transition='none';im.style.opacity=0;wait.classList.remove('on');shown=n;settled=true;arm()});
+ v.onended=()=>{if(t===token)rest(t,n)};v.onerror=give;setTimeout(give,8000);
+ const q=v.play();q&&q.catch(give)}
 const move=d=>d>0?show(k+1,true):show(k-1,false);
 $('#start button').onclick=e=>{e.stopPropagation();const d=document.documentElement;try{d.requestFullscreen&&d.requestFullscreen().then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})).catch(()=>{})}catch(x){}
  $('#start').remove();show(k,true)};
 // real buttons: iOS Safari sends no click to plain page areas
 for(const [q,d] of [['#prev',-1],['#next',1]]){const b=$(q);b.addEventListener('click',()=>{b.classList.remove('hit');void b.offsetWidth;b.classList.add('hit');b.blur();move(d)})}
 addEventListener('keydown',e=>{if($('#start'))return;if(['ArrowRight',' ','PageDown'].includes(e.key))move(1);if(['ArrowLeft','PageUp'].includes(e.key))move(-1)});
-window.__k=()=>k;im.src='s/'+id(k)+'.jpg';ui()})()
+window.__s=()=>({k,shown,pct:pct(),n:V[f]._n,t:V[f].currentTime,d:V[f].duration,still:+getComputedStyle(im).opacity,ready:V[f].readyState});window.__v=()=>V[f];
+im.src=purl(k);ui();worker();worker();worker()})()
 </script></body></html>
