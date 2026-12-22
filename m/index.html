@@ -15,15 +15,19 @@
 #wait.on{opacity:1}@keyframes s{to{transform:rotate(360deg)}}
 #start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px;text-align:center;background:radial-gradient(ellipse at 50% 40%,#13203A,#070B14 70%)}
 #start b{font-size:21px}#start b i{color:#FF4D44;font-style:normal}#start .r{display:flex;gap:12px}#start .r span{border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:10px 14px;font-size:14px;line-height:1.5;color:#C9D3E0}
-#start button{border:0;border-radius:999px;background:#E2231A;color:#fff;font:700 16px/1 inherit;font-family:inherit;padding:14px 28px}#start small{color:#8C97AA;font-size:12px}
+#start button{border:0;border-radius:999px;background:#E2231A;color:#fff;font-size:16px;font-weight:700;line-height:1;font-family:inherit;padding:14px 28px}#start small{color:#8C97AA;font-size:12px}
+#nav button{position:fixed;top:0;bottom:0;margin:0;padding:0;border:0;background:transparent;color:rgba(255,255,255,.4);font-size:40px;line-height:1;font-family:inherit;cursor:pointer;-webkit-appearance:none;appearance:none;touch-action:manipulation;outline:none}
+#prev{left:0;width:35%;text-align:left;padding-left:max(10px,env(safe-area-inset-left))!important}#next{right:0;width:65%;text-align:right;padding-right:max(10px,env(safe-area-inset-right))!important}
+#nav button.hit{animation:hit .35s}@keyframes hit{0%{background:rgba(255,255,255,.16)}100%{background:transparent}}
 #rot{display:none;position:fixed;left:0;right:0;top:max(24px,env(safe-area-inset-top));text-align:center;font-size:14px;color:#C9D3E0;pointer-events:none}
 @media(orientation:portrait){#rot{display:block}}
 </style></head><body>
 <div id="box"><video id="v" muted playsinline webkit-playsinline preload="auto" disablepictureinpicture></video><img id="still" alt=""><div id="wait"></div></div>
+<div id="nav"><button id="prev" type="button" aria-label="Back">‹</button><button id="next" type="button" aria-label="Next">›</button></div>
 <div id="bar"><i></i></div><div id="pg"></div><div id="rot">把手機轉成橫向，畫面會比較大<br>Turn your phone sideways for a bigger picture</div>
 <div id="start"><b>TSMC × SEMICON Europa <i>2027</i></b><div class="r"><span>◀ 點左邊<br>上一步 Back</span><span>點右邊 ▶<br>下一步 Next</span></div>
 <button>開始 Start</button><small>Academic case study · not affiliated with or endorsed by TSMC</small></div>
-<script src="steps.js"></script>
+<script src="steps.js?v=2"></script>
 <script>
 (()=>{const $=s=>document.querySelector(s),v=$('#v'),im=$('#still'),wait=$('#wait'),N=STEPS.length,id=k=>String(k).padStart(2,'0');
 const h=/^#(\d+)$/.exec(location.hash);let k=h?Math.max(0,STEPS.indexOf(+h[1])):0,token=0;
@@ -34,12 +38,13 @@ async function show(n,play){if(n<0||n>=N)return;k=n;const t=++token;ui();v.pause
  if(!play){wait.classList.add('on');await rest(t);prep();return}
  wait.classList.add('on');v.onended=()=>t===token&&rest(t);v.onerror=()=>t===token&&rest(t);
  v.onplaying=()=>{if(t===token){im.style.opacity=0;wait.classList.remove('on')}};
- v.src='c/'+id(k)+'.mp4';try{await v.play()}catch(e){if(t===token)rest(t)}prep()}
+ v.src='c/'+id(k)+'.mp4';setTimeout(()=>{if(t===token&&v.currentTime<.05)rest(t)},6000);try{await v.play()}catch(e){if(t===token)rest(t)}prep()}
 let pre;function prep(){if(k+1<N){pre&&pre.abort();pre=new AbortController();fetch('c/'+id(k+1)+'.mp4',{signal:pre.signal}).then(r=>r.blob()).catch(()=>{})}}  // warm the cache for the next tap
 const move=d=>d>0?show(k+1,true):show(k-1,false);
 $('#start button').onclick=e=>{e.stopPropagation();const d=document.documentElement;try{d.requestFullscreen&&d.requestFullscreen().then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})).catch(()=>{})}catch(x){}
  $('#start').remove();show(k,true)};
-addEventListener('click',e=>{if($('#start'))return;move(e.clientX<innerWidth*.35?-1:1)});
+// real buttons: iOS Safari sends no click to plain page areas
+for(const [q,d] of [['#prev',-1],['#next',1]]){const b=$(q);b.addEventListener('click',()=>{b.classList.remove('hit');void b.offsetWidth;b.classList.add('hit');b.blur();move(d)})}
 addEventListener('keydown',e=>{if($('#start'))return;if(['ArrowRight',' ','PageDown'].includes(e.key))move(1);if(['ArrowLeft','PageUp'].includes(e.key))move(-1)});
 window.__k=()=>k;im.src='s/'+id(k)+'.jpg';ui()})()
 </script></body></html>
